@@ -173,8 +173,13 @@ export const LITURGICAL_AUDIO_CANDIDATES: Record<string, string[]> = {
   'tts-canticle-1': [
     '/audio/Te Deum.mp3',
     '/audio/Te Deum Laudamus.mp3',
+    '/audio/Benedicte.mp3',
     '/audio/Benedicite.mp3',
+    '/audio/spoken magnificat.mp3',
+    '/audio/spoken%20magnificat.mp3',
     '/audio/Magnificat.mp3',
+    '/audio/spoken cantate domino.mp3',
+    '/audio/spoken%20cantate%20domino.mp3',
     '/audio/Cantate Domino.mp3',
     '/audio/te-deum.mp3',
     '/audio/magnificat.mp3',
@@ -187,7 +192,12 @@ export const LITURGICAL_AUDIO_CANDIDATES: Record<string, string[]> = {
     '/audio/spoken%20Jubilate%20Deo.mp3',
     '/audio/Jubilate Deo.mp3',
     '/audio/Jubilate.mp3',
+    '/audio/spoken nunc dimittis.mp3',
+    '/audio/spoken%20nunc%20dimittis.mp3',
     '/audio/Nunc Dimittis.mp3',
+    '/audio/spoken deus miseratur.mp3',
+    '/audio/spoken%20deus%20miseratur.mp3',
+    '/audio/spoken deus misereatur.mp3',
     '/audio/Deus Misereatur.mp3',
     '/audio/benedictus.mp3',
     '/audio/nunc-dimittis.mp3',
@@ -201,6 +211,7 @@ export const LITURGICAL_AUDIO_CANDIDATES: Record<string, string[]> = {
     '/audio/canticles/te-deum.mp3'
   ],
   'tts-benedicite': [
+    '/audio/Benedicte.mp3',
     '/audio/Benedicite.mp3',
     '/audio/benedicite.mp3',
     '/audio/canticles/benedicite.mp3'
@@ -219,12 +230,16 @@ export const LITURGICAL_AUDIO_CANDIDATES: Record<string, string[]> = {
     '/audio/canticles/jubilate.mp3'
   ],
   'tts-magnificat': [
+    '/audio/spoken magnificat.mp3',
+    '/audio/spoken%20magnificat.mp3',
     '/audio/Magnificat.mp3',
     '/audio/Song of Mary.mp3',
     '/audio/magnificat.mp3',
     '/audio/canticles/magnificat.mp3'
   ],
   'tts-cantate': [
+    '/audio/spoken cantate domino.mp3',
+    '/audio/spoken%20cantate%20domino.mp3',
     '/audio/Cantate Domino.mp3',
     '/audio/Cantate.mp3',
     '/audio/Psalm 98.mp3',
@@ -233,12 +248,18 @@ export const LITURGICAL_AUDIO_CANDIDATES: Record<string, string[]> = {
     '/audio/canticles/cantate-domino.mp3'
   ],
   'tts-nunc-dimittis': [
+    '/audio/spoken nunc dimittis.mp3',
+    '/audio/spoken%20nunc%20dimittis.mp3',
     '/audio/Nunc Dimittis.mp3',
     '/audio/Song of Simeon.mp3',
     '/audio/nunc-dimittis.mp3',
     '/audio/canticles/nunc-dimittis.mp3'
   ],
   'tts-deus-misereatur': [
+    '/audio/spoken deus miseratur.mp3',
+    '/audio/spoken%20deus%20miseratur.mp3',
+    '/audio/spoken deus misereatur.mp3',
+    '/audio/spoken%20deus%20misereatur.mp3',
     '/audio/Deus Misereatur.mp3',
     '/audio/Psalm 67.mp3',
     '/audio/deus-misereatur.mp3',
@@ -283,6 +304,8 @@ export const LITURGICAL_AUDIO_CANDIDATES: Record<string, string[]> = {
     '/audio/general/lesser-litany.mp3'
   ],
   'tts-suffrages': [
+    '/audio/spoken suffrages.mp3',
+    '/audio/spoken%20suffrages.mp3',
     '/audio/Suffrages.mp3',
     '/audio/The Suffrages.mp3',
     '/audio/Preces.mp3',
@@ -292,6 +315,8 @@ export const LITURGICAL_AUDIO_CANDIDATES: Record<string, string[]> = {
 
   // Second Collect (Peace)
   'tts-collect-second': [
+    '/audio/second collect at evening prayer.mp3',
+    '/audio/second%20collect%20at%20evening%20prayer.mp3',
     '/audio/Collect for Peace.mp3',
     '/audio/Second Collect Peace.mp3',
     '/audio/Second Collect.mp3',
@@ -310,14 +335,19 @@ export const LITURGICAL_AUDIO_CANDIDATES: Record<string, string[]> = {
     '/audio/morning/collect-peace.mp3'
   ],
   'tts-collect-peace-evening': [
+    '/audio/second collect at evening prayer.mp3',
+    '/audio/second%20collect%20at%20evening%20prayer.mp3',
     '/audio/Evening Collect for Peace.mp3',
     '/audio/Collect for Peace Evening.mp3',
+    '/audio/Collect for Peace.mp3',
     '/audio/collect-peace-evening.mp3',
     '/audio/evening/collect-peace.mp3'
   ],
 
   // Third Collect (Grace / Aid)
   'tts-collect-third': [
+    '/audio/third collect at evening prayer.mp3',
+    '/audio/third%20collect%20at%20evening%20prayer.mp3',
     '/audio/Collect for Grace.mp3',
     '/audio/Third Collect Grace.mp3',
     '/audio/Third Collect.mp3',
@@ -337,6 +367,8 @@ export const LITURGICAL_AUDIO_CANDIDATES: Record<string, string[]> = {
     '/audio/morning/collect-grace.mp3'
   ],
   'tts-collect-aid-evening': [
+    '/audio/third collect at evening prayer.mp3',
+    '/audio/third%20collect%20at%20evening%20prayer.mp3',
     '/audio/Collect for Aid.mp3',
     '/audio/Aid Against Perils.mp3',
     '/audio/Third Collect Aid.mp3',
