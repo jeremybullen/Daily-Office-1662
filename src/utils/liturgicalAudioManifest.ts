@@ -102,15 +102,13 @@ export const LITURGICAL_AUDIO_CANDIDATES: Record<string, string[]> = {
     '/audio/general/confession.mp3'
   ],
 
-  // Absolution / Collect for Pardon
+  // The Absolution
   'tts-absolution': [
-    '/audio/Collect for Pardon.mp3',
-    '/audio/Collect For Pardon.mp3',
     '/audio/Absolution.mp3',
     '/audio/The Absolution.mp3',
+    '/audio/Priestly Absolution.mp3',
     '/audio/absolution.mp3',
-    '/audio/general/absolution.mp3',
-    '/audio/general/collect-for-pardon.mp3'
+    '/audio/general/absolution.mp3'
   ],
 
   // Amen Response
@@ -376,8 +374,9 @@ export const LITURGICAL_AUDIO_CANDIDATES: Record<string, string[]> = {
     '/audio/evening/collect-aid.mp3'
   ],
 
-  // State Prayers & Civil Authority
+  // State Prayers
   'tts-prayer-president': [
+    '/audio/Prayer for the President of the United States.mp3',
     '/audio/Prayer for the President.mp3',
     '/audio/prayer-president.mp3',
     '/audio/State Prayers.mp3'

@@ -1,7 +1,7 @@
 import { P } from './GlossaryText';
 import { useState, useMemo, useEffect, useCallback, useRef, MutableRefObject } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { openingSentences, exhortation, confession, absolutionSubstitute, lordsPrayer, lordsPrayerNoDoxology, initialVersicles, suffrages, benedicite, teDeum, apostlesCreed, athanasianCreed, jubilateDeo, cantateDomino, deusMisereatur, stChrysostom, theGrace, statePrayers } from '../content/liturgy-data';
+import { openingSentences, exhortation, confession, priestlyAbsolution, lordsPrayer, lordsPrayerNoDoxology, initialVersicles, suffrages, benedicite, teDeum, apostlesCreed, athanasianCreed, jubilateDeo, cantateDomino, deusMisereatur, stChrysostom, theGrace, statePrayers } from '../content/liturgy-data';
 import { isAshWednesdayOrGoodFriday, isAthanasianCreedDay } from '../utils/liturgyHelpers';
 import { getReadingsForDate } from '../utils/lectionary';
 import { Translation, CompletedData, OfficeType, AppSettings } from '../types';
@@ -64,6 +64,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
     };
     
     const isAshWedOrGoodFri = isAshWednesdayOrGoodFriday(selectedDate);
+    const isNineteenthOfMonth = selectedDate.getDate() === 19;
     const isSunday = selectedDate.getDay() === 0;
 
     const modifiedSuffrages = suffrages;
@@ -96,6 +97,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
             useAlternativeCanticle2,
             isAthanasian,
             isAshWedOrGoodFri,
+            isNineteenthOfMonth,
             hymnMode
         });
     }, [
@@ -110,6 +112,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
         useAlternativeCanticle2,
         isAthanasian,
         isAshWedOrGoodFri,
+        isNineteenthOfMonth,
         hymnMode
     ]);
 
@@ -283,20 +286,20 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                  <P className="liturgical-prose"><DropCapText text={confession} /></P>
              </Section>
 
-             {/* Collect for Pardon & Amen */}
+             {/* The Absolution & Amen */}
              <div id="tts-absolution" className={`mb-12 md:mb-16 scroll-mt-24 ${getHighlightClass('tts-absolution')}`}>
-                 {/* The Collect for Pardon */}
+                 {/* The Absolution */}
                  <div className="flex flex-col md:flex-row gap-2 md:gap-12 mb-6 md:mb-8">
                      <div className="md:w-1/4 md:text-right md:shrink-0 md:pt-1.5 mb-4 md:mb-0">
                          <h3 className="font-semibold text-xs md:text-sm uppercase tracking-widest opacity-80 mb-2">
-                             The Collect for Pardon
+                             The Absolution
                          </h3>
                          <div className="rubric text-sm space-y-2 opacity-90">
-                             still kneeling.
+                             pronounced by the priest alone.
                          </div>
                      </div>
                      <div className="md:w-3/4 flex-1">
-                         <P className="liturgical-prose"><DropCapText text={absolutionSubstitute} /></P>
+                         <P className="liturgical-prose"><DropCapText text={priestlyAbsolution} /></P>
                      </div>
                  </div>
 
@@ -357,8 +360,8 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                  </div>
              </div>
 
-             {/* Venite (Morning only, unless Ash Wed/Good Fri) */}
-             {office === 'morning' && !isAshWedOrGoodFri && (
+             {/* Venite (Morning only, unless Ash Wed/Good Fri or 19th of the month) */}
+             {office === 'morning' && !isAshWedOrGoodFri && !isNineteenthOfMonth && (
                  <Section 
                      id="tts-venite"
                      className={getHighlightClass('tts-venite')}
@@ -632,7 +635,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
              </Section>
 
              {/* State Prayers */}
-             <Section id="tts-prayer-president" className={getHighlightClass('tts-prayer-president')} title="A Prayer for the President and all in Civil Authority">
+             <Section id="tts-prayer-president" className={getHighlightClass('tts-prayer-president')} title="A Prayer for the President of the United States">
                  <P className="liturgical-prose"><DropCapText text={statePrayers.president} /></P>
              </Section>
                      

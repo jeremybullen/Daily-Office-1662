@@ -3,7 +3,7 @@ import {
   openingSentences, 
   exhortation, 
   confession, 
-  absolutionSubstitute, 
+  priestlyAbsolution, 
   lordsPrayer, 
   lordsPrayerNoDoxology, 
   initialVersicles, 
@@ -39,6 +39,7 @@ interface BuilderOptions {
   useAlternativeCanticle2: boolean;
   isAthanasian: boolean;
   isAshWedOrGoodFri: boolean;
+  isNineteenthOfMonth?: boolean;
   hymnMode?: Record<string, boolean>;
 }
 
@@ -76,6 +77,7 @@ export function buildLiturgySpeechSections({
   useAlternativeCanticle2,
   isAthanasian,
   isAshWedOrGoodFri,
+  isNineteenthOfMonth,
   hymnMode
 }: BuilderOptions): LiturgySpeechSection[] {
   const sections: LiturgySpeechSection[] = [];
@@ -113,17 +115,17 @@ export function buildLiturgySpeechSections({
     parts: [{ text: confession, role: 'call' }]
   });
 
-  // 4. The Collect for Pardon (including Amen)
+  // 4. The Absolution (including Amen)
   sections.push({
     id: 'tts-absolution',
-    title: 'The Collect for Pardon',
+    title: 'The Absolution',
     audioSrc: LITURGICAL_AUDIO_FILES['tts-absolution'],
     audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-absolution'] || [
-      '/audio/Collect for Pardon.mp3',
-      '/audio/Collect For Pardon.mp3'
+      '/audio/Absolution.mp3',
+      '/audio/The Absolution.mp3'
     ],
     parts: [
-      { text: absolutionSubstitute, role: 'call' },
+      { text: priestlyAbsolution, role: 'call' },
       { text: 'Amen.', role: 'response' }
     ]
   });
@@ -153,8 +155,8 @@ export function buildLiturgySpeechSections({
     ]
   });
 
-  // 8. Venite (Morning only, unless Ash Wed / Good Fri)
-  if (office === 'morning' && !isAshWedOrGoodFri) {
+  // 8. Venite (Morning only, unless Ash Wed / Good Fri or 19th of the month)
+  if (office === 'morning' && !isAshWedOrGoodFri && !isNineteenthOfMonth) {
     const isVeniteHymn = !!hymnMode?.venite;
     const veniteCandidates = isVeniteHymn
       ? (HYMN_AUDIO_CANDIDATES['venite'] || ['/audio/184. Now with joyful exultation (Psalm 95).mp3'])
@@ -472,10 +474,10 @@ export function buildLiturgySpeechSections({
     parts: [{ text: thirdCollect, role: 'call' }]
   });
 
-  // 21. A Prayer for the President and all in Civil Authority
+  // 21. A Prayer for the President of the United States
   sections.push({
     id: 'tts-prayer-president',
-    title: 'A Prayer for the President',
+    title: 'A Prayer for the President of the United States',
     audioSrc: LITURGICAL_AUDIO_FILES['tts-prayer-president'] || LITURGICAL_AUDIO_FILES['tts-state-prayers'],
     audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-prayer-president'] || LITURGICAL_AUDIO_CANDIDATES['tts-state-prayers'],
     parts: [{ text: statePrayers.president, role: 'call' }]

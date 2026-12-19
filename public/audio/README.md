@@ -23,7 +23,7 @@ When the Daily Office audio player is in **"Hybrid Mode"** (default):
 ### General Prayers (`/audio/general/` or root `/audio/`)
 - `Exhortation.mp3` / `exhortation.mp3` — The Exhortation ("Dearly beloved brethren...")
 - `Confession.mp3` / `confession.mp3` — A General Confession ("Almighty and most merciful Father...")
-- `Collect for Pardon.mp3` / `absolution.mp3` — The Absolution ("Almighty God, the Father of our Lord Jesus Christ...")
+- `Absolution.mp3` / `absolution.mp3` — The Absolution ("Almighty God, the Father of our Lord Jesus Christ...")
 - `Amen.mp3` / `amen.mp3` — Choral congregational "Amen."
 - `Lords Prayer.mp3` / `lords-prayer.mp3` — The Lord's Prayer ("Our Father, which art in heaven...")
 - `Versicles.mp3` / `versicles.mp3` — Initial Versicles
@@ -44,6 +44,6 @@ When the Daily Office audio player is in **"Hybrid Mode"** (default):
 - `athanasian-creed.mp3` — The Creed of Saint Athanasius (Quicunque vult)
 
 ### State Prayers (`/audio/state/`)
-- `prayer-president.mp3` — Prayer for the President and all in Civil Authority
+- `Prayer for the President of the United States.mp3` / `prayer-president.mp3` — A Prayer for the President of the United States
 - `prayer-king.mp3` — Prayer for the King's Majesty
 - `prayer-clergy.mp3` — Prayer for the Clergy and People
