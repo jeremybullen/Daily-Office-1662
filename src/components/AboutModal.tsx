@@ -32,9 +32,14 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
   const sources = [
     {
       label: 'BCP',
-      value: '1662',
+      value: '1662us',
+      displayValue: (
+        <>
+          1662<sup className="text-[0.65em] font-semibold">us</sup>
+        </>
+      ),
       icon: BookOpen,
-      url: 'https://www.churchofengland.org/prayer-and-worship/worship-texts-and-resources/book-common-prayer/order-morning-prayer',
+      url: 'https://1662us.com',
     },
     {
       label: 'Lectionary',
@@ -113,7 +118,7 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 font-serif font-bold text-base sm:text-lg tracking-wide px-3 py-1 rounded-lg bg-black/5 dark:bg-white/10 group-hover:bg-black/10 dark:group-hover:bg-white/20 transition-colors">
-                      <span>{item.value}</span>
+                      <span>{'displayValue' in item && item.displayValue ? item.displayValue : item.value}</span>
                       <ExternalLink size={13} className="opacity-50 group-hover:opacity-100 transition-opacity ml-0.5" />
                     </div>
                   </a>
@@ -123,17 +128,6 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
 
             {/* Attributions & Notes */}
             <div className="mt-4 pt-3 border-t border-black/10 dark:border-white/10 text-[11px] leading-relaxed opacity-65 font-sans space-y-1.5">
-              <p>
-                1662 BCP Americanized according to{' '}
-                <a
-                  href="https://danielsparks.com/how-to-use-the-1662-book-of-common-prayer-in-the-united-states/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline hover:opacity-100"
-                >
-                  Sparks &amp; Long
-                </a>.
-              </p>
               <p>
                 Scripture quotations are from the ESV® Bible (The Holy Bible, English Standard Version®), copyright © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.
               </p>

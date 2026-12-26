@@ -635,7 +635,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
              </Section>
 
              {/* State Prayers */}
-             <Section id="tts-prayer-president" className={getHighlightClass('tts-prayer-president')} title="A Prayer for the President of the United States">
+             <Section id="tts-prayer-president" className={getHighlightClass('tts-prayer-president')} title="A Prayer for the President of these United States, and all others in authority">
                  <P className="liturgical-prose"><DropCapText text={statePrayers.president} /></P>
              </Section>
                      

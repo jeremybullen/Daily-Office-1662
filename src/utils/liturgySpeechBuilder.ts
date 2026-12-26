@@ -474,10 +474,10 @@ export function buildLiturgySpeechSections({
     parts: [{ text: thirdCollect, role: 'call' }]
   });
 
-  // 21. A Prayer for the President of the United States
+  // 21. A Prayer for the President of these United States, and all others in authority
   sections.push({
     id: 'tts-prayer-president',
-    title: 'A Prayer for the President of the United States',
+    title: 'A Prayer for the President of these United States, and all others in authority',
     audioSrc: LITURGICAL_AUDIO_FILES['tts-prayer-president'] || LITURGICAL_AUDIO_FILES['tts-state-prayers'],
     audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-prayer-president'] || LITURGICAL_AUDIO_CANDIDATES['tts-state-prayers'],
     parts: [{ text: statePrayers.president, role: 'call' }]

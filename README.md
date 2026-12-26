@@ -15,9 +15,8 @@ Designed with sacred typographic discipline, liturgical reverence, and modern au
 ## ✨ Highlights & Features
 
 ### 📖 Historic Liturgy & Lectionary
-- **Morning & Evening Prayer**: Complete liturgical orders following the classic 1662 Book of Common Prayer.
+- **Morning & Evening Prayer**: Complete liturgical orders following the [1662<sup>us</sup>](https://1662us.com) Book of Common Prayer.
 - **1662 Lectionary**: Faithfully provides the appointed Old Testament First Lessons, New Testament Second Lessons, and the traditional 30-day monthly Psalter.
-- **Americanized Rubrics**: Includes customary state prayers and rubric adaptations according to the Sparks & Long standard for American usage.
 - **ESV Scripture Integration**: Full-text Scripture lessons fetched and rendered cleanly with verse numbers, with support for Apocrypha passages.
 - **Canticle Alternatives**: Includes traditional canticles for both offices (Venite, Te Deum Laudamus, Benedicite, Benedictus, Jubilate Deo, Magnificat, Cantate Domino, Nunc Dimittis, Deus Misereatur).
 
@@ -146,8 +145,7 @@ Refer to [`public/audio/README.md`](public/audio/README.md) for details on namin
 
 ## 📚 Liturgical Sources & Attributions
 
-- **Book of Common Prayer (1662)**: Texts of the Order for Morning and Evening Prayer according to the Church of England.
-- **American Use**: Adapted for use in the United States following the rubrics published by *Sparks & Long*.
+- **Book of Common Prayer ([1662<sup>us</sup>](https://1662us.com))**: Texts of the Order for Morning and Evening Prayer.
 - **Lectionary**: 1662 Daily Office Lectionary table of lessons.
 - **Scripture**: Scripture quotations are from the **ESV® Bible** (The Holy Bible, English Standard Version®), copyright © 2001 by Crossway, a publishing ministry of Good News Publishers. Used by permission. All rights reserved.
 

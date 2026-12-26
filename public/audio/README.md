@@ -44,6 +44,6 @@ When the Daily Office audio player is in **"Hybrid Mode"** (default):
 - `athanasian-creed.mp3` — The Creed of Saint Athanasius (Quicunque vult)
 
 ### State Prayers (`/audio/state/`)
-- `Prayer for the President of the United States.mp3` / `prayer-president.mp3` — A Prayer for the President of the United States
+- `Prayer for the President of the United States.mp3` / `prayer-president.mp3` — A Prayer for the President of these United States, and all others in authority
 - `prayer-king.mp3` — Prayer for the King's Majesty
 - `prayer-clergy.mp3` — Prayer for the Clergy and People
