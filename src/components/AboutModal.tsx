@@ -49,7 +49,7 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
     },
     {
       label: 'Short Psalms',
-      value: '2019 BCP',
+      value: '2019',
       icon: ScrollText,
       url: 'https://bcp2019.anglicanchurch.net/wp-content/uploads/2019/08/59-Daily-Office-Lectionary.pdf',
     },
