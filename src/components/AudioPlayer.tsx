@@ -207,7 +207,7 @@ export function AudioPlayer({
             </div>
 
             {/* Mode Segmented Control: Spoken vs Hymns */}
-            {(onToggleServiceMode || onSelectSpoken || onSelectHymns) && (
+            {(onToggleServiceMode || onSelectSpoken || onSelectHymns) ? (
               <div 
                 role="radiogroup" 
                 aria-label="Service Audio Mode"
@@ -255,6 +255,8 @@ export function AudioPlayer({
                   <span>Hymns</span>
                 </button>
               </div>
+            ) : (
+              <div className="w-[46px] shrink-0" aria-hidden="true" />
             )}
           </div>
         </div>

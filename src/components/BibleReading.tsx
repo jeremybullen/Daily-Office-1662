@@ -21,9 +21,10 @@ interface BibleReadingProps {
     className?: string;
     onTitleClick?: () => void;
     embedded?: boolean;
+    showGloriaPatri?: boolean;
 }
 
-export function BibleReading({ id, title, rubric, metadata, headerPrefix, passage, translation, className = '', onTitleClick, embedded = false }: BibleReadingProps) {
+export function BibleReading({ id, title, rubric, metadata, headerPrefix, passage, translation, className = '', onTitleClick, embedded = false, showGloriaPatri = true }: BibleReadingProps) {
     const [passages, setPassages] = useState<Passage[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
@@ -92,7 +93,7 @@ export function BibleReading({ id, title, rubric, metadata, headerPrefix, passag
                         <div className="leading-normal scripture-text">
                             <span dangerouslySetInnerHTML={{ __html: p.text }} />
                         </div>
-                        {(title === "The Psalms of the Day" || title.startsWith("Psalm")) && (
+                        {showGloriaPatri && (title === "The Psalms of the Day" || title.startsWith("Psalm")) && (
                             <GloriaPatri className="mt-6" />
                         )}
                     </div>

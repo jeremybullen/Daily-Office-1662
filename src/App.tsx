@@ -62,6 +62,21 @@ export default function App() {
     });
   };
 
+  const markCompleted = useCallback(() => {
+    const dateKey = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
+    setCompletedData(prev => {
+      const dayData = prev[dateKey] || {};
+      if (dayData[currentOffice]) return prev;
+      return {
+        ...prev,
+        [dateKey]: {
+          ...dayData,
+          [currentOffice]: true
+        }
+      };
+    });
+  }, [selectedDate, currentOffice, setCompletedData]);
+
   return (
     <div className="min-h-screen text-base leading-normal">
       <Header 
@@ -74,6 +89,7 @@ export default function App() {
         completedData={completedData}
         theme={theme}
         toggleTheme={toggleTheme}
+        onOpenAbout={() => setAboutOpen(true)}
         onToggleAudio={() => audioControllerRef.current.toggle()}
         isAudioPlaying={isAudioPlaying}
         isAudioOpen={isAudioOpen}
@@ -85,9 +101,9 @@ export default function App() {
         selectedDate={selectedDate}
         completedData={completedData}
         onToggleCompleted={toggleCompleted}
+        onMarkCompleted={markCompleted}
         settings={settings}
         updateSettings={updateSettings}
-        onOpenAbout={() => setAboutOpen(true)}
         onAudioStatusChange={handleAudioStatusChange}
         audioControllerRef={audioControllerRef}
       />

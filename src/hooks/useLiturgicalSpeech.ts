@@ -6,9 +6,10 @@ interface UseLiturgicalSpeechProps {
   sections: LiturgySpeechSection[];
   office?: 'morning' | 'evening';
   dayTitle?: string;
+  onComplete?: () => void;
 }
 
-export function useLiturgicalSpeech({ sections, office = 'morning', dayTitle }: UseLiturgicalSpeechProps) {
+export function useLiturgicalSpeech({ sections, office = 'morning', dayTitle, onComplete }: UseLiturgicalSpeechProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [currentSectionIndex, setCurrentSectionIndex] = useState(0);
@@ -44,6 +45,9 @@ export function useLiturgicalSpeech({ sections, office = 'morning', dayTitle }: 
   const audioContextRef = useRef<AudioContext | null>(null);
   const keepAliveOscRef = useRef<OscillatorNode | null>(null);
   const wakeLockSentinelRef = useRef<any>(null);
+
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   // Keep stateRef in sync on every render
   stateRef.current.sections = sections;
@@ -350,7 +354,11 @@ export function useLiturgicalSpeech({ sections, office = 'morning', dayTitle }: 
 
       audio.onended = () => {
         if (!stateRef.current.isPlaying || stateRef.current.isPaused) return;
-        playSection(sectionIdx + 1);
+        const nextIdx = sectionIdx + 1;
+        if (nextIdx >= stateRef.current.sections.length && stateRef.current.sections.length > 0) {
+          onCompleteRef.current?.();
+        }
+        playSection(nextIdx);
       };
 
       audio.ontimeupdate = () => {

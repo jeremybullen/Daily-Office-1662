@@ -9,7 +9,7 @@ import { BibleReading } from './BibleReading';
 import { Section } from './Section';
 import { SheetMusic } from './SheetMusic';
 import { hymns } from '../content/hymn-data';
-import { Check, Music, Info, Volume2 } from 'lucide-react';
+import { Check, Music, Volume2 } from 'lucide-react';
 import { buildLiturgySpeechSections } from '../utils/liturgySpeechBuilder';
 import { useLiturgicalSpeech } from '../hooks/useLiturgicalSpeech';
 import { AudioPlayer } from './AudioPlayer';
@@ -22,6 +22,7 @@ interface LiturgyProps {
     selectedDate: Date;
     completedData: CompletedData;
     onToggleCompleted: () => void;
+    onMarkCompleted?: () => void;
     settings: AppSettings;
     updateSettings: (newSettings: Partial<AppSettings>) => void;
     onOpenAbout?: () => void;
@@ -46,7 +47,7 @@ function parsePsalms(str: string) {
     return ['Psalm ' + str];
 }
 
-export function Liturgy({ office, translation, selectedDate, completedData, onToggleCompleted, settings, updateSettings, onOpenAbout, onAudioStatusChange, audioControllerRef }: LiturgyProps) {
+export function Liturgy({ office, translation, selectedDate, completedData, onToggleCompleted, onMarkCompleted, settings, updateSettings, onOpenAbout, onAudioStatusChange, audioControllerRef }: LiturgyProps) {
 
     const [sentenceIdx, setSentenceIdx] = useState(() => Math.floor(Math.random() * openingSentences.length));
     const [useBenedicite, setUseBenedicite] = useState(() => Math.random() < 0.5);
@@ -56,6 +57,8 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
     const [serviceAudioMode, setServiceAudioMode] = useState<'spoken' | 'music'>('spoken');
     const [isAudioPlayerOpen, setIsAudioPlayerOpen] = useState(false);
     
+    const officeLength = settings.officeLength === 'full' ? 'full' : 'short';
+    const isFullMode = officeLength === 'full';
     const isAthanasian = office === 'morning' && isAthanasianCreedDay(selectedDate);
     
     const toggleHymn = (id: string, e?: any) => {
@@ -73,8 +76,10 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
     const dateKey = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
     const isCompleted = completedData[dateKey]?.[office] ?? false;
 
-    const readings = useMemo(() => getReadingsForDate(selectedDate, office), [office, selectedDate]);
-    const individualPsalms = useMemo(() => parseIndividualPsalms(readings.psalms), [readings.psalms]);
+    const readings = useMemo(() => getReadingsForDate(selectedDate, office, officeLength), [office, selectedDate, officeLength]);
+    const [usePsalmsAlt, setUsePsalmsAlt] = useState(false);
+    const activePsalms = usePsalmsAlt && readings.psalmsAlt ? readings.psalmsAlt : readings.psalms;
+    const individualPsalms = useMemo(() => parseIndividualPsalms(activePsalms), [activePsalms]);
     
     const [useFirstAlt, setUseFirstAlt] = useState(false);
     const [useSecondAlt, setUseSecondAlt] = useState(false);
@@ -88,6 +93,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
             settings,
             readings: {
                 ...readings,
+                psalms: activePsalms,
                 firstLesson: activeFirstLesson,
                 secondLesson: activeSecondLesson
             },
@@ -104,6 +110,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
         office,
         settings,
         readings,
+        activePsalms,
         activeFirstLesson,
         activeSecondLesson,
         sentenceIdx,
@@ -119,7 +126,8 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
     const speech = useLiturgicalSpeech({ 
         sections: speechSections,
         office,
-        dayTitle: readings.dayTitle || readings.liturgicalWeek
+        dayTitle: readings.dayTitle || readings.liturgicalWeek,
+        onComplete: onMarkCompleted
     });
 
     const handlePlaySpoken = useCallback(() => {
@@ -185,20 +193,26 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
         onAudioStatusChange?.(isAudioPlaying, isAudioPlayerOpen);
     }, [isAudioPlaying, isAudioPlayerOpen, onAudioStatusChange]);
 
-    // Reset prayers and canticles ONLY when office or dateKey actually changes (never on initial mount)
-    const prevOfficeAndDateRef = useRef({ office, dateKey });
+    // Reset prayers and canticles when office, dateKey, or officeLength changes (never on initial mount)
+    const prevOfficeAndDateRef = useRef({ office, dateKey, officeLength });
 
     useEffect(() => {
         if (
             prevOfficeAndDateRef.current.office === office &&
-            prevOfficeAndDateRef.current.dateKey === dateKey
+            prevOfficeAndDateRef.current.dateKey === dateKey &&
+            prevOfficeAndDateRef.current.officeLength === officeLength
         ) {
             return;
         }
-        prevOfficeAndDateRef.current = { office, dateKey };
+        const onlyLengthChanged =
+            prevOfficeAndDateRef.current.office === office &&
+            prevOfficeAndDateRef.current.dateKey === dateKey;
+        prevOfficeAndDateRef.current = { office, dateKey, officeLength };
 
         speech.stop();
         setIsAudioPlayerOpen(false);
+        if (onlyLengthChanged) return;
+
         setSentenceIdx(prev => {
             const count = openingSentences.length;
             if (count <= 1) return 0;
@@ -209,9 +223,10 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
         setUseBenedicite(Math.random() < 0.5);
         setUseAlternativeEveningCanticle1(Math.random() < 0.5);
         setUseAlternativeCanticle2(Math.random() < 0.5);
+        setUsePsalmsAlt(false);
         setUseFirstAlt(false);
         setUseSecondAlt(false);
-    }, [office, dateKey, speech]);
+    }, [office, dateKey, officeLength, speech]);
 
     const getHighlightClass = (sectionId: string, baseClass: string = '') => {
         const isCurrent = (isAudioPlayerOpen || speech.isPlaying) && speech.currentSectionId === sectionId;
@@ -254,7 +269,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
              </div>
 
              
-             {/* Sentences */}
+             {/* Opening Sentence */}
              <Section id="tts-opening-sentence" className={getHighlightClass('tts-opening-sentence')} title="The Opening Sentence" metadata={openingSentences[sentenceIdx].citation} onTitleClick={handleNextSentence}>
                 <div className="select-none">
                     <AnimatePresence mode="wait">
@@ -271,50 +286,54 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                 </div>
              </Section>
 
-             {/* Exhortation */}
-             <Section id="tts-exhortation" className={getHighlightClass('tts-exhortation')} title="The Exhortation">
-                 <P className="liturgical-prose"><DropCapText text={exhortation.full} /></P>
-             </Section>
+             {/* Exhortation (Full mode only) */}
+             {isFullMode && (
+                 <Section id="tts-exhortation" className={getHighlightClass('tts-exhortation')} title="The Exhortation">
+                     <P className="liturgical-prose"><DropCapText text={exhortation.full} /></P>
+                 </Section>
+             )}
 
              {/* Confession */}
              <Section 
                  id="tts-confession"
                  className={getHighlightClass('tts-confession')}
                  title="A General Confession"
-                 rubric="all kneeling."
+                 rubric={isFullMode ? "all kneeling." : undefined}
              >
                  <P className="liturgical-prose"><DropCapText text={confession} /></P>
              </Section>
 
-             {/* The Absolution & Amen */}
-             <div id="tts-absolution" className={`mb-12 md:mb-16 scroll-mt-24 ${getHighlightClass('tts-absolution')}`}>
-                 {/* The Absolution */}
-                 <div className="flex flex-col md:flex-row gap-2 md:gap-12 mb-6 md:mb-8">
-                     <div className="md:w-1/4 md:text-right md:shrink-0 md:pt-1.5 mb-4 md:mb-0">
-                         <h3 className="font-semibold text-xs md:text-sm uppercase tracking-widest opacity-80 mb-2">
-                             The Absolution
-                         </h3>
-                         <div className="rubric text-sm space-y-2 opacity-90">
-                             pronounced by the priest alone.
+             {/* The Absolution & Amen (Full mode only) */}
+             {isFullMode && (
+                 <div id="tts-absolution" className={`mb-12 md:mb-16 scroll-mt-24 ${getHighlightClass('tts-absolution')}`}>
+                     {/* The Absolution */}
+                     <div className="flex flex-col md:flex-row gap-2 md:gap-12 mb-6 md:mb-8">
+                         <div className="md:w-1/4 md:text-right md:shrink-0 md:pt-1.5 mb-4 md:mb-0">
+                             <h3 className="font-semibold text-xs md:text-sm uppercase tracking-widest opacity-80 mb-2">
+                                 The Absolution
+                             </h3>
+                             <div className="rubric text-sm space-y-2 opacity-90">
+                                 pronounced by the priest alone.
+                             </div>
+                         </div>
+                         <div className="md:w-3/4 flex-1">
+                             <P className="liturgical-prose"><DropCapText text={priestlyAbsolution} /></P>
                          </div>
                      </div>
-                     <div className="md:w-3/4 flex-1">
-                         <P className="liturgical-prose"><DropCapText text={priestlyAbsolution} /></P>
-                     </div>
-                 </div>
 
-                 {/* Amen Rubric and Response */}
-                 <div className="flex flex-col md:flex-row gap-2 md:gap-12">
-                     <div className="md:w-1/4 md:text-right md:shrink-0 md:pt-1.5 mb-4 md:mb-0">
-                         <div className="rubric text-sm space-y-2 opacity-90">
-                             The people shall answer here, and at the end of all other prayers,
+                     {/* Amen Rubric and Response */}
+                     <div className="flex flex-col md:flex-row gap-2 md:gap-12">
+                         <div className="md:w-1/4 md:text-right md:shrink-0 md:pt-1.5 mb-4 md:mb-0">
+                             <div className="rubric text-sm space-y-2 opacity-90">
+                                 The people shall answer here, and at the end of all other prayers,
+                             </div>
+                         </div>
+                         <div className="md:w-3/4 flex-1">
+                             <P>Amen.</P>
                          </div>
                      </div>
-                     <div className="md:w-3/4 flex-1">
-                         <P>Amen.</P>
-                     </div>
                  </div>
-             </div>
+             )}
 
              {/* Lord's Prayer */}
              <Section 
@@ -328,7 +347,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
              {/* Versicles & Gloria Patri */}
              <div id="tts-versicles" className={`mb-12 md:mb-16 scroll-mt-24 ${getHighlightClass('tts-versicles')}`}>
                  {/* First Part: The Versicles */}
-                 <div className="flex flex-col md:flex-row gap-2 md:gap-12 mb-6 md:mb-8">
+                 <div className={`flex flex-col md:flex-row gap-2 md:gap-12 ${isFullMode ? 'mb-6 md:mb-8' : 'mb-3'}`}>
                      <div className="md:w-1/4 md:text-right md:shrink-0 md:pt-1.5 mb-4 md:mb-0">
                          <h3 className="font-semibold text-xs md:text-sm uppercase tracking-widest opacity-80 mb-2">
                              The Versicles
@@ -337,31 +356,45 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                      <div className="md:w-3/4 flex-1">
                          <div className="space-y-3">
                              {initialVersicles.slice(0, 2).map((v, i) => (
-                                 <VersiclePair key={i} v={v.v} r={v.r} />
+                                 <VersiclePair
+                                     key={i}
+                                     v={v.v}
+                                     r={v.r}
+                                     leaderLabel={isFullMode ? "Priest." : ""}
+                                     responseLabel={isFullMode ? "Answer." : ""}
+                                 />
                              ))}
                          </div>
                      </div>
                  </div>
 
-                 {/* Second Part: Standing Rubric & Gloria Patri */}
+                 {/* Second Part: Standing Rubric (Full mode only) & Gloria Patri */}
                  <div className="flex flex-col md:flex-row gap-2 md:gap-12">
-                     <div className="md:w-1/4 md:text-right md:shrink-0 md:pt-1.5 mb-4 md:mb-0">
-                         <div className="rubric text-sm space-y-2 opacity-90">
-                             Here, all standing up.
-                         </div>
+                     <div className={`md:w-1/4 md:text-right md:shrink-0 md:pt-1.5 ${isFullMode ? 'mb-4 md:mb-0' : 'hidden md:block'}`}>
+                         {isFullMode && (
+                             <div className="rubric text-sm space-y-2 opacity-90">
+                                 Here, all standing up.
+                             </div>
+                         )}
                      </div>
                      <div className="md:w-3/4 flex-1">
                          <div className="space-y-3">
                              {initialVersicles.slice(2).map((v, i) => (
-                                 <VersiclePair key={i} v={v.v} r={v.r} />
+                                 <VersiclePair
+                                     key={i}
+                                     v={v.v}
+                                     r={v.r}
+                                     leaderLabel={isFullMode ? "Priest." : ""}
+                                     responseLabel={isFullMode ? "Answer." : ""}
+                                 />
                              ))}
                          </div>
                      </div>
                  </div>
              </div>
 
-             {/* Venite (Morning only, unless Ash Wed/Good Fri or 19th of the month) */}
-             {office === 'morning' && !isAshWedOrGoodFri && !isNineteenthOfMonth && (
+             {/* Venite (Full mode, Morning only, unless Ash Wed/Good Fri or 19th of the month) */}
+             {isFullMode && office === 'morning' && !isAshWedOrGoodFri && !isNineteenthOfMonth && (
                  <Section 
                      id="tts-venite"
                      className={getHighlightClass('tts-venite')}
@@ -406,16 +439,23 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                              <h2 className="font-semibold text-xs md:text-sm uppercase tracking-widest opacity-80">
                                  The Psalms of the Day
                              </h2>
-                             {readings.psalms && (
-                                 <div className="text-xs md:text-sm opacity-60 font-serif italic mt-0.5">
-                                     {readings.psalms.trim().endsWith('.') ? readings.psalms.trim().slice(0, -1) : readings.psalms}
+                             {activePsalms && (
+                                 <div
+                                     className={`text-xs md:text-sm opacity-60 font-serif italic mt-0.5 ${readings.psalmsAlt ? 'cursor-pointer hover:opacity-100 transition-opacity' : ''}`}
+                                     onClick={readings.psalmsAlt ? () => setUsePsalmsAlt(prev => !prev) : undefined}
+                                     title={readings.psalmsAlt ? 'Click to switch alternate Psalm' : undefined}
+                                 >
+                                     {readings.psalmsAlt
+                                         ? `${activePsalms} (or: ${usePsalmsAlt ? readings.psalms : readings.psalmsAlt})`
+                                         : (activePsalms.trim().endsWith('.') ? activePsalms.trim().slice(0, -1) : activePsalms)}
                                  </div>
                              )}
                          </div>
                      ) : undefined}
                      title={ps.title} 
                      passage={ps.passage} 
-                     translation={translation} 
+                     translation={translation}
+                     showGloriaPatri={isFullMode}
                  />
              ))}
 
@@ -430,7 +470,8 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                  onTitleClick={readings.firstLessonAlt ? () => setUseFirstAlt(prev => !prev) : undefined}
              />
              
-             {/* Canticle 1 */}
+             {/* Canticle 1 (Full mode only) */}
+             {isFullMode && (
              <Section 
                  id="tts-canticle-1"
                  className={getHighlightClass('tts-canticle-1')}
@@ -490,6 +531,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                      </div>
                  )}
              </Section>
+             )}
              {/* Second Lesson and Canticle 2 */}
              <BibleReading 
                  id="tts-second-lesson"
@@ -500,6 +542,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                  translation={translation} 
                  onTitleClick={readings.secondLessonAlt ? () => setUseSecondAlt(prev => !prev) : undefined}
              />
+             {isFullMode && (
              <Section 
                  id="tts-canticle-2"
                  className={getHighlightClass('tts-canticle-2')}
@@ -559,6 +602,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                  </div>
                  )}
              </Section>
+             )}
 
              {/* Creed */}
              <Section 
@@ -566,7 +610,7 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                  className={getHighlightClass('tts-creed')}
                  title={isAthanasian ? "The Creed of Saint Athanasius" : "The Apostles' Creed"}
                  metadata={isAthanasian ? "Quicunque vult." : ""}
-                 rubric="standing."
+                 rubric={isFullMode ? "standing." : undefined}
              >
                  <div className="select-none">
                      {!isAthanasian ? (
@@ -581,44 +625,50 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                  </div>
              </Section>
 
-             {/* Lesser Litany */}
-             <Section id="tts-lesser-litany" className={getHighlightClass('tts-lesser-litany')} title="The Lesser Litany">
-                 <div className="space-y-4">
-                     <VersiclePair v="The Lord be with you." r="And with thy spirit." />
-                     <div className="space-y-1">
-                         <P>Let us pray.</P>
-                         <P>Lord, have mercy upon us.</P>
-                         <P className="flex items-baseline gap-2.5">
-                             <span className="rubric select-none font-serif text-[0.95em] shrink-0 font-normal">Answer.</span>
-                             <span className="flex-1">Christ, have mercy upon us.</span>
-                         </P>
-                         <P>Lord, have mercy upon us.</P>
-                     </div>
-                 </div>
-             </Section>
-             
-             {/* Lord's Prayer 2 */}
-             <Section id="tts-lords-prayer-2" className={getHighlightClass('tts-lords-prayer-2')} title="The Lord's Prayer">
-                 <div className="animate-in fade-in duration-500">
-                     <P className="liturgical-prose"><DropCapText text={lordsPrayerNoDoxology} /></P>
-                 </div>
-             </Section>
+             {/* Lesser Litany, Lord's Prayer 2, and Suffrages (Full mode only) */}
+             {isFullMode && (
+                 <>
+                     <Section id="tts-lesser-litany" className={getHighlightClass('tts-lesser-litany')} title="The Lesser Litany">
+                         <div className="space-y-4">
+                             <VersiclePair v="The Lord be with you." r="And with thy spirit." leaderLabel="Priest." />
+                             <div className="space-y-1">
+                                 <P>Let us pray.</P>
+                                 <P>Lord, have mercy upon us.</P>
+                                 <P className="flex items-baseline gap-2.5">
+                                     <span className="rubric select-none font-serif text-[0.95em] shrink-0 font-normal">Answer.</span>
+                                     <span className="flex-1">Christ, have mercy upon us.</span>
+                                 </P>
+                                 <P>Lord, have mercy upon us.</P>
+                             </div>
+                         </div>
+                     </Section>
+                     
+                     {/* Lord's Prayer 2 */}
+                     <Section id="tts-lords-prayer-2" className={getHighlightClass('tts-lords-prayer-2')} title="The Lord's Prayer">
+                         <div className="animate-in fade-in duration-500">
+                             <P className="liturgical-prose"><DropCapText text={lordsPrayerNoDoxology} /></P>
+                         </div>
+                     </Section>
 
-             {/* Suffrages */}
-             <Section id="tts-suffrages" className={getHighlightClass('tts-suffrages')} title="The Suffrages">
-                 <div className="space-y-3">
-                     {suffrages.map((v, i) => (
-                         <VersiclePair key={i} v={v.v} r={v.r} />
-                     ))}
-                 </div>
-             </Section>
+                     {/* Suffrages */}
+                     <Section id="tts-suffrages" className={getHighlightClass('tts-suffrages')} title="The Suffrages">
+                         <div className="space-y-3">
+                             {suffrages.map((v, i) => (
+                                 <VersiclePair key={i} v={v.v} r={v.r} leaderLabel="Priest." />
+                             ))}
+                         </div>
+                     </Section>
+                 </>
+             )}
 
              {/* Collects */}
-             <Section id="tts-collect-day" className={getHighlightClass('tts-collect-day')} title="The Collect of the Day" metadata={readings.feastName || readings.liturgicalWeek}>
-                 <P className="liturgical-prose"><DropCapText text={readings.collect} /></P>
-             </Section>
+             {isFullMode && (
+                 <Section id="tts-collect-day" className={getHighlightClass('tts-collect-day')} title="The Collect of the Day" metadata={readings.feastName || readings.liturgicalWeek}>
+                     <P className="liturgical-prose"><DropCapText text={readings.collect} /></P>
+                 </Section>
+             )}
                  
-             <Section id="tts-collect-second" className={getHighlightClass('tts-collect-second')} title="The Second Collect" metadata={office === 'morning' ? "For Peace." : "For Peace."}>
+             <Section id="tts-collect-second" className={getHighlightClass('tts-collect-second')} title={isFullMode ? "The Second Collect" : "Collect for Peace"} metadata={isFullMode ? "For Peace." : undefined}>
                  {office === 'morning' ? (
                      <P className="liturgical-prose"><DropCapText text="O God, who art the author of peace and lover of concord, in knowledge of whom standeth our eternal life, whose service is perfect freedom: Defend us thy humble servants in all assaults of our enemies; that we, surely trusting in thy defence, may not fear the power of any adversaries, through the might of Jesus Christ our Lord. Amen." /></P>
                  ) : (
@@ -626,22 +676,26 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                  )}
              </Section>
 
-             <Section id="tts-collect-third" className={getHighlightClass('tts-collect-third')} title="The Third Collect" metadata={office === 'morning' ? "For Grace." : "For Aid against all Perils."}>
-                 {office === 'morning' ? (
-                     <P className="liturgical-prose"><DropCapText text="O Lord, our heavenly Father, Almighty and everlasting God, who hast safely brought us to the beginning of this day: Defend us in the same with thy mighty power; and grant that this day we fall into no sin, neither run into any kind of danger; but that all our doings may be ordered by thy governance, to do always that is righteous in thy sight; through Jesus Christ our Lord. Amen." /></P>
-                 ) : (
-                     <P className="liturgical-prose"><DropCapText text="Lighten our darkness, we beseech thee, O Lord; and by thy great mercy defend us from all perils and dangers of this night; for the love of thy only Son, our Saviour, Jesus Christ. Amen." /></P>
-                 )}
-             </Section>
+             {isFullMode && (
+                 <>
+                     <Section id="tts-collect-third" className={getHighlightClass('tts-collect-third')} title="The Third Collect" metadata={office === 'morning' ? "For Grace." : "For Aid against all Perils."}>
+                         {office === 'morning' ? (
+                             <P className="liturgical-prose"><DropCapText text="O Lord, our heavenly Father, Almighty and everlasting God, who hast safely brought us to the beginning of this day: Defend us in the same with thy mighty power; and grant that this day we fall into no sin, neither run into any kind of danger; but that all our doings may be ordered by thy governance, to do always that is righteous in thy sight; through Jesus Christ our Lord. Amen." /></P>
+                         ) : (
+                             <P className="liturgical-prose"><DropCapText text="Lighten our darkness, we beseech thee, O Lord; and by thy great mercy defend us from all perils and dangers of this night; for the love of thy only Son, our Saviour, Jesus Christ. Amen." /></P>
+                         )}
+                     </Section>
 
-             {/* State Prayers */}
-             <Section id="tts-prayer-president" className={getHighlightClass('tts-prayer-president')} title="A Prayer for the President of these United States, and all others in authority">
-                 <P className="liturgical-prose"><DropCapText text={statePrayers.president} /></P>
-             </Section>
-                     
-             <Section id="tts-prayer-clergy" className={getHighlightClass('tts-prayer-clergy')} title="A Prayer for the Clergy and People">
-                 <P className="liturgical-prose"><DropCapText text={statePrayers.clergyAndPeople} /></P>
-             </Section>
+                     {/* State Prayers */}
+                     <Section id="tts-prayer-president" className={getHighlightClass('tts-prayer-president')} title="A Prayer for the President of these United States, and all others in authority">
+                         <P className="liturgical-prose"><DropCapText text={statePrayers.president} /></P>
+                     </Section>
+                             
+                     <Section id="tts-prayer-clergy" className={getHighlightClass('tts-prayer-clergy')} title="A Prayer for the Clergy and People">
+                         <P className="liturgical-prose"><DropCapText text={statePrayers.clergyAndPeople} /></P>
+                     </Section>
+                 </>
+             )}
 
              {/* Prayer of St Chrysostom */}
              <Section id="tts-st-chrysostom" className={getHighlightClass('tts-st-chrysostom')} title="A Prayer of Saint Chrysostom">
@@ -674,17 +728,6 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                      <Check size={18} className={`transition-transform duration-300 ${isCompleted ? 'scale-100 opacity-100' : 'scale-75 opacity-50'}`} />
                      {isCompleted ? 'Office Completed' : 'Mark as Completed'}
                  </button>
-
-                 {onOpenAbout && (
-                     <button
-                         type="button"
-                         onClick={onOpenAbout}
-                         className="text-xs opacity-65 hover:opacity-100 transition-opacity flex items-center gap-1.5 py-1.5 px-3 rounded-full hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
-                     >
-                         <Info size={13} />
-                         <span>About</span>
-                     </button>
-                 )}
              </div>
              
              {/* Audio Floating Controller */}
@@ -695,10 +738,10 @@ export function Liturgy({ office, translation, selectedDate, completedData, onTo
                  isCurrentHymn={speech.isCurrentHymn}
                  isCurrentApocrypha={speech.isCurrentApocrypha}
                  missingAudioNotice={speech.missingAudioNotice}
-                 serviceMode={serviceAudioMode}
-                 onToggleServiceMode={handleToggleServiceMode}
-                 onSelectSpoken={handlePlaySpoken}
-                 onSelectHymns={handlePlayMusic}
+                 serviceMode={isFullMode ? serviceAudioMode : 'spoken'}
+                 onToggleServiceMode={isFullMode ? handleToggleServiceMode : undefined}
+                 onSelectSpoken={isFullMode ? handlePlaySpoken : undefined}
+                 onSelectHymns={isFullMode ? handlePlayMusic : undefined}
                  currentSectionTitle={speech.currentSectionTitle}
                  currentSectionIndex={speech.currentSectionIndex}
                  totalSections={speech.totalSections}

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { X, BookOpen, BookText, CalendarDays, ExternalLink } from 'lucide-react';
+import { X, BookOpen, BookText, CalendarDays, ScrollText, ExternalLink } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 
 interface AboutModalProps {
@@ -48,6 +48,12 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
       url: 'https://www.ivpress.com/Media/Default/Content-Articles/1662-daily-office-lectionary.pdf',
     },
     {
+      label: 'Short Psalms',
+      value: '2019 BCP',
+      icon: ScrollText,
+      url: 'https://bcp2019.anglicanchurch.net/wp-content/uploads/2019/08/59-Daily-Office-Lectionary.pdf',
+    },
+    {
       label: 'Bible',
       value: 'ESV',
       icon: BookText,
@@ -79,7 +85,7 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 8 }}
             transition={{ duration: 0.18, ease: 'easeOut' }}
-            className="relative w-full max-w-sm bg-[var(--bg-color)] border border-black/10 dark:border-white/10 rounded-2xl shadow-2xl p-6 sm:p-7 z-10"
+            className="relative w-full max-w-md bg-[var(--bg-color)] border border-black/10 dark:border-white/10 rounded-2xl shadow-2xl p-6 sm:p-7 z-10"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-black/10 dark:border-white/10 pb-3 mb-5">

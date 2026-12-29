@@ -85,6 +85,8 @@ export function buildLiturgySpeechSections({
   const gloriaPatriCall = "Glory be to the Father, and to the Son : and to the Holy Ghost;";
   const gloriaPatriResponse = "As it was in the beginning, is now, and ever shall be : world without end. Amen.";
 
+  const isFullMode = settings.officeLength === 'full';
+
   // 1. Opening Sentence (User-provided BCP / KJV recordings)
   const sentence = openingSentences[sentenceIdx] || openingSentences[0];
   const specificSentenceAudio = OPENING_SENTENCE_AUDIO[sentenceIdx] || [];
@@ -99,13 +101,15 @@ export function buildLiturgySpeechSections({
     parts: [{ text: sentence.text, role: 'call' }]
   });
 
-  // 2. Exhortation
-  sections.push({
-    id: 'tts-exhortation',
-    title: 'The Exhortation',
-    audioSrc: LITURGICAL_AUDIO_FILES['tts-exhortation'],
-    parts: [{ text: exhortation.full, role: 'call' }]
-  });
+  if (isFullMode) {
+    // 2. Exhortation
+    sections.push({
+      id: 'tts-exhortation',
+      title: 'The Exhortation',
+      audioSrc: LITURGICAL_AUDIO_FILES['tts-exhortation'],
+      parts: [{ text: exhortation.full, role: 'call' }]
+    });
+  }
 
   // 3. A General Confession
   sections.push({
@@ -115,20 +119,22 @@ export function buildLiturgySpeechSections({
     parts: [{ text: confession, role: 'call' }]
   });
 
-  // 4. The Absolution (including Amen)
-  sections.push({
-    id: 'tts-absolution',
-    title: 'The Absolution',
-    audioSrc: LITURGICAL_AUDIO_FILES['tts-absolution'],
-    audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-absolution'] || [
-      '/audio/Absolution.mp3',
-      '/audio/The Absolution.mp3'
-    ],
-    parts: [
-      { text: priestlyAbsolution, role: 'call' },
-      { text: 'Amen.', role: 'response' }
-    ]
-  });
+  if (isFullMode) {
+    // 4. The Absolution (including Amen)
+    sections.push({
+      id: 'tts-absolution',
+      title: 'The Absolution',
+      audioSrc: LITURGICAL_AUDIO_FILES['tts-absolution'],
+      audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-absolution'] || [
+        '/audio/Absolution.mp3',
+        '/audio/The Absolution.mp3'
+      ],
+      parts: [
+        { text: priestlyAbsolution, role: 'call' },
+        { text: 'Amen.', role: 'response' }
+      ]
+    });
+  }
 
   // 6. The Lord's Prayer
   sections.push({
@@ -155,8 +161,8 @@ export function buildLiturgySpeechSections({
     ]
   });
 
-  // 8. Venite (Morning only, unless Ash Wed / Good Fri or 19th of the month)
-  if (office === 'morning' && !isAshWedOrGoodFri && !isNineteenthOfMonth) {
+  // 8. Venite (Full mode, Morning only, unless Ash Wed / Good Fri or 19th of the month)
+  if (isFullMode && office === 'morning' && !isAshWedOrGoodFri && !isNineteenthOfMonth) {
     const isVeniteHymn = !!hymnMode?.venite;
     const veniteCandidates = isVeniteHymn
       ? (HYMN_AUDIO_CANDIDATES['venite'] || ['/audio/184. Now with joyful exultation (Psalm 95).mp3'])
@@ -225,8 +231,8 @@ export function buildLiturgySpeechSections({
     }
   });
 
-  // 11. First Canticle
-  if (office === 'morning') {
+  // 11. First Canticle (Full mode only)
+  if (isFullMode) if (office === 'morning') {
     if (!useBenedicite) {
       const isTeDeumHymn = !!(hymnMode?.teDeum || hymnMode?.canticle1);
       const teDeumCandidates = isTeDeumHymn
@@ -314,8 +320,8 @@ export function buildLiturgySpeechSections({
     }
   });
 
-  // 13. Second Canticle
-  if (office === 'morning') {
+  // 13. Second Canticle (Full mode only)
+  if (isFullMode) if (office === 'morning') {
     if (!useAlternativeCanticle2) {
       const isBenedictusHymn = !!(hymnMode?.benedictus || hymnMode?.canticle2);
       const benedictusCandidates = isBenedictusHymn
@@ -399,45 +405,47 @@ export function buildLiturgySpeechSections({
     });
   }
 
-  // 15. The Lesser Litany
-  sections.push({
-    id: 'tts-lesser-litany',
-    title: 'The Lesser Litany',
-    audioSrc: LITURGICAL_AUDIO_FILES['tts-lesser-litany'],
-    audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-lesser-litany'],
-    parts: [
-      { text: 'The Lord be with you.', role: 'call' },
-      { text: 'And with thy spirit.', role: 'response' },
-      { text: 'Let us pray.', role: 'call' },
-      { text: 'Lord, have mercy upon us.', role: 'call' },
-      { text: 'Christ, have mercy upon us.', role: 'response' },
-      { text: 'Lord, have mercy upon us.', role: 'call' }
-    ]
-  });
+  if (isFullMode) {
+    // 15. The Lesser Litany (Kyrie)
+    sections.push({
+      id: 'tts-lesser-litany',
+      title: 'The Lesser Litany',
+      audioSrc: LITURGICAL_AUDIO_FILES['tts-lesser-litany'],
+      audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-lesser-litany'],
+      parts: [
+        { text: 'The Lord be with you.', role: 'call' },
+        { text: 'And with thy spirit.', role: 'response' },
+        { text: 'Let us pray.', role: 'call' },
+        { text: 'Lord, have mercy upon us.', role: 'call' },
+        { text: 'Christ, have mercy upon us.', role: 'response' },
+        { text: 'Lord, have mercy upon us.', role: 'call' }
+      ]
+    });
 
-  // 16. The Lord's Prayer 2
-  sections.push({
-    id: 'tts-lords-prayer-2',
-    title: "The Lord's Prayer",
-    audioSrc: LITURGICAL_AUDIO_FILES['tts-lords-prayer-2'],
-    audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-lords-prayer-2'],
-    parts: [{ text: lordsPrayerNoDoxology, role: 'call' }]
-  });
+    // 16. The Lord's Prayer 2
+    sections.push({
+      id: 'tts-lords-prayer-2',
+      title: "The Lord's Prayer",
+      audioSrc: LITURGICAL_AUDIO_FILES['tts-lords-prayer-2'],
+      audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-lords-prayer-2'],
+      parts: [{ text: lordsPrayerNoDoxology, role: 'call' }]
+    });
 
-  // 17. The Suffrages
-  sections.push({
-    id: 'tts-suffrages',
-    title: 'The Suffrages',
-    audioSrc: LITURGICAL_AUDIO_FILES['tts-suffrages'],
-    audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-suffrages'],
-    parts: suffrages.flatMap(s => [
-      { text: s.v, role: 'call' as const },
-      { text: s.r, role: 'response' as const }
-    ])
-  });
+    // 17. The Suffrages
+    sections.push({
+      id: 'tts-suffrages',
+      title: 'The Suffrages',
+      audioSrc: LITURGICAL_AUDIO_FILES['tts-suffrages'],
+      audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-suffrages'],
+      parts: suffrages.flatMap(s => [
+        { text: s.v, role: 'call' as const },
+        { text: s.r, role: 'response' as const }
+      ])
+    });
+  }
 
-  // 18. Collect of the Day
-  if (readings.collect) {
+  // 18. Collect of the Day (Full mode only)
+  if (isFullMode && readings.collect) {
     sections.push({
       id: 'tts-collect-day',
       title: 'The Collect of the Day',
@@ -454,43 +462,45 @@ export function buildLiturgySpeechSections({
   const secondCollectKey = office === 'morning' ? 'tts-collect-peace-morning' : 'tts-collect-peace-evening';
   sections.push({
     id: 'tts-collect-second',
-    title: 'The Second Collect',
+    title: isFullMode ? 'The Second Collect' : 'Collect for Peace',
     audioSrc: LITURGICAL_AUDIO_FILES[secondCollectKey] || LITURGICAL_AUDIO_FILES['tts-collect-second'],
     audioCandidates: LITURGICAL_AUDIO_CANDIDATES[secondCollectKey] || LITURGICAL_AUDIO_CANDIDATES['tts-collect-second'],
     parts: [{ text: secondCollect, role: 'call' }]
   });
 
-  // 20. Third Collect
-  const thirdCollect = office === 'morning'
-    ? "O Lord, our heavenly Father, Almighty and everlasting God, who hast safely brought us to the beginning of this day: Defend us in the same with thy mighty power; and grant that this day we fall into no sin, neither run into any kind of danger; but that all our doings may be ordered by thy governance, to do always that is righteous in thy sight; through Jesus Christ our Lord. Amen."
-    : "Lighten our darkness, we beseech thee, O Lord; and by thy great mercy defend us from all perils and dangers of this night; for the love of thy only Son, our Saviour, Jesus Christ. Amen.";
+  if (isFullMode) {
+    // 20. Third Collect
+    const thirdCollect = office === 'morning'
+      ? "O Lord, our heavenly Father, Almighty and everlasting God, who hast safely brought us to the beginning of this day: Defend us in the same with thy mighty power; and grant that this day we fall into no sin, neither run into any kind of danger; but that all our doings may be ordered by thy governance, to do always that is righteous in thy sight; through Jesus Christ our Lord. Amen."
+      : "Lighten our darkness, we beseech thee, O Lord; and by thy great mercy defend us from all perils and dangers of this night; for the love of thy only Son, our Saviour, Jesus Christ. Amen.";
 
-  const thirdCollectKey = office === 'morning' ? 'tts-collect-grace-morning' : 'tts-collect-aid-evening';
-  sections.push({
-    id: 'tts-collect-third',
-    title: 'The Third Collect',
-    audioSrc: LITURGICAL_AUDIO_FILES[thirdCollectKey] || LITURGICAL_AUDIO_FILES['tts-collect-third'],
-    audioCandidates: LITURGICAL_AUDIO_CANDIDATES[thirdCollectKey] || LITURGICAL_AUDIO_CANDIDATES['tts-collect-third'],
-    parts: [{ text: thirdCollect, role: 'call' }]
-  });
+    const thirdCollectKey = office === 'morning' ? 'tts-collect-grace-morning' : 'tts-collect-aid-evening';
+    sections.push({
+      id: 'tts-collect-third',
+      title: 'The Third Collect',
+      audioSrc: LITURGICAL_AUDIO_FILES[thirdCollectKey] || LITURGICAL_AUDIO_FILES['tts-collect-third'],
+      audioCandidates: LITURGICAL_AUDIO_CANDIDATES[thirdCollectKey] || LITURGICAL_AUDIO_CANDIDATES['tts-collect-third'],
+      parts: [{ text: thirdCollect, role: 'call' }]
+    });
 
-  // 21. A Prayer for the President of these United States, and all others in authority
-  sections.push({
-    id: 'tts-prayer-president',
-    title: 'A Prayer for the President of these United States, and all others in authority',
-    audioSrc: LITURGICAL_AUDIO_FILES['tts-prayer-president'] || LITURGICAL_AUDIO_FILES['tts-state-prayers'],
-    audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-prayer-president'] || LITURGICAL_AUDIO_CANDIDATES['tts-state-prayers'],
-    parts: [{ text: statePrayers.president, role: 'call' }]
-  });
+    // 21. A Prayer for the President of these United States, and all others in authority
+    sections.push({
+      id: 'tts-prayer-president',
+      title: 'A Prayer for the President of these United States, and all others in authority',
+      audioSrc: LITURGICAL_AUDIO_FILES['tts-prayer-president'] || LITURGICAL_AUDIO_FILES['tts-state-prayers'],
+      audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-prayer-president'] || LITURGICAL_AUDIO_CANDIDATES['tts-state-prayers'],
+      parts: [{ text: statePrayers.president, role: 'call' }]
+    });
 
-  // 22. A Prayer for the Clergy and People
-  sections.push({
-    id: 'tts-prayer-clergy',
-    title: 'A Prayer for the Clergy and People',
-    audioSrc: LITURGICAL_AUDIO_FILES['tts-prayer-clergy'],
-    audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-prayer-clergy'],
-    parts: [{ text: statePrayers.clergyAndPeople, role: 'call' }]
-  });
+    // 22. A Prayer for the Clergy and People
+    sections.push({
+      id: 'tts-prayer-clergy',
+      title: 'A Prayer for the Clergy and People',
+      audioSrc: LITURGICAL_AUDIO_FILES['tts-prayer-clergy'],
+      audioCandidates: LITURGICAL_AUDIO_CANDIDATES['tts-prayer-clergy'],
+      parts: [{ text: statePrayers.clergyAndPeople, role: 'call' }]
+    });
+  }
 
   // 23. Prayer of Saint Chrysostom
   sections.push({

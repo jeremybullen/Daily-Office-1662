@@ -1,5 +1,7 @@
 import { collects } from '../data/collects';
 import { get1662LessonEntry } from './lectionaryData';
+import { getShortModePsalms } from './shortModePsalms';
+import { OfficeLength } from '../types';
 
 // 1662 Psalm assignments by Day of the Month
 const psalmsByDay = [
@@ -218,6 +220,7 @@ function findCollect(feast?: string, week?: string): string {
 
 export interface DailyReadings {
     psalms: string;
+    psalmsAlt?: string;
     firstLesson: string;
     firstLessonAlt?: string;
     secondLesson: string;
@@ -229,13 +232,34 @@ export interface DailyReadings {
     commemoration?: string;
 }
 
-export function getReadingsForDate(date: Date, office: 'morning' | 'evening'): DailyReadings {
+function formatPsalmsLabel(raw: string): string {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    // Multiple psalms if comma-separated or a whole-psalm range (no colon before hyphen)
+    const isPlural = trimmed.includes(',') || /(?:^|,)\s*\d+\s*-\s*\d+\s*(?:,|$)/.test(trimmed);
+    return `${isPlural ? 'Psalms' : 'Psalm'} ${trimmed}`;
+}
+
+export function getReadingsForDate(
+    date: Date,
+    office: 'morning' | 'evening',
+    officeLength: OfficeLength = 'full'
+): DailyReadings {
     let day = date.getDate();
     // 1662 rules: if 31st, read day 30 again
     if (day === 31) day = 30;
 
-    const psalmDay = day === 31 ? 30 : day;
-    const psalms = office === 'morning' ? psalmsByDay[psalmDay - 1].m : psalmsByDay[psalmDay - 1].e;
+    let psalmsRaw = '';
+    let psalmsAltRaw: string | undefined;
+
+    if (officeLength === 'short') {
+        const shortPsalms = getShortModePsalms(date);
+        psalmsRaw = office === 'morning' ? shortPsalms.m : shortPsalms.e;
+        psalmsAltRaw = office === 'morning' ? shortPsalms.mAlt : undefined;
+    } else {
+        const psalmDay = day === 31 ? 30 : day;
+        psalmsRaw = office === 'morning' ? psalmsByDay[psalmDay - 1].m : psalmsByDay[psalmDay - 1].e;
+    }
 
     // Retrieve from 1662 Tables of Lessons
     const entry = get1662LessonEntry(date);
@@ -247,7 +271,8 @@ export function getReadingsForDate(date: Date, office: 'morning' | 'evening'): D
     const collectText = findCollect(feast, lit.week);
 
     return {
-        psalms: `${psalms.includes("-") || psalms.includes(",") ? "Psalms" : "Psalm"} ${psalms}`,
+        psalms: formatPsalmsLabel(psalmsRaw),
+        psalmsAlt: psalmsAltRaw ? formatPsalmsLabel(psalmsAltRaw) : undefined,
         firstLesson: officeLessons.first,
         firstLessonAlt: officeLessons.firstAlt || undefined,
         secondLesson: officeLessons.second,
