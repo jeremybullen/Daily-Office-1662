@@ -27,6 +27,7 @@ export function BibleReading({ id, title, rubric, metadata, headerPrefix, passag
     const [passages, setPassages] = useState<Passage[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
+    const [retryCount, setRetryCount] = useState<number>(0);
 
     useEffect(() => {
         let isMounted = true;
@@ -58,7 +59,7 @@ export function BibleReading({ id, title, rubric, metadata, headerPrefix, passag
         return () => {
             isMounted = false;
         };
-    }, [passage, translation]);
+    }, [passage, translation, retryCount]);
 
     const content = (
         loading ? (
@@ -72,7 +73,14 @@ export function BibleReading({ id, title, rubric, metadata, headerPrefix, passag
         ) : error ? (
             <div>
                 <p className="text-red-500 font-semibold mb-2">Error loading reading:</p>
-                <p className="opacity-80">{error}</p>
+                <p className="opacity-80 mb-3">{error}</p>
+                <button
+                    type="button"
+                    onClick={() => setRetryCount(c => c + 1)}
+                    className="px-4 py-1.5 text-sm font-medium rounded-full bg-black/5 dark:bg-white/10 hover:bg-black/10 dark:hover:bg-white/20 border border-black/10 dark:border-white/10 transition-colors cursor-pointer"
+                >
+                    Retry
+                </button>
             </div>
         ) : (
             <div className="space-y-8">

@@ -16,6 +16,86 @@ const bookMap: Record<string, number> = {
 // In-memory cache for ESV passage -> direct audio CDN URLs
 const esvAudioUrlCache = new Map<string, string>();
 
+// Bounded in-memory caches & in-flight deduplication for Bible text
+const TEXT_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const TEXT_CACHE_MAX_ENTRIES = 500;
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+const BOLLS_MIN_SPACING_MS = 300;
+const ALLOWED_TRANSLATIONS = new Set(["esv", "kjv", "web"]);
+
+const esvTextCache = new Map<string, { text: string; ts: number }>();
+const inFlightEsvText = new Map<string, Promise<string>>();
+const bollsChapterCache = new Map<string, { data: any[]; ts: number }>();
+const inFlightBollsChapters = new Map<string, Promise<any[]>>();
+
+let bollsQueueTail: Promise<void> = Promise.resolve();
+let bollsNextAllowedAt = 0;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function parseRetryAfterMs(headerValue: string | null): number | null {
+  if (!headerValue) return null;
+  const seconds = Number(headerValue);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.min(seconds * 1000, 10000);
+  }
+  const dateMs = Date.parse(headerValue);
+  if (Number.isFinite(dateMs)) {
+    const delta = dateMs - Date.now();
+    if (delta > 0) return Math.min(delta, 10000);
+  }
+  return null;
+}
+
+function setBoundedCache<T>(map: Map<string, { ts: number } & T>, key: string, value: { ts: number } & T) {
+  map.delete(key);
+  map.set(key, value);
+  while (map.size > TEXT_CACHE_MAX_ENTRIES) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
+
+function scheduleBollsTask<T>(task: () => Promise<T>): Promise<T> {
+  const run = bollsQueueTail.then(async () => {
+    const waitMs = bollsNextAllowedAt - Date.now();
+    if (waitMs > 0) await sleep(waitMs);
+    bollsNextAllowedAt = Date.now() + BOLLS_MIN_SPACING_MS;
+    return task();
+  });
+  bollsQueueTail = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+async function fetchWithRetry(
+  url: string,
+  init?: RequestInit,
+  options: { maxRetries?: number; onRateLimit?: (delayMs: number) => void } = {}
+): Promise<Response> {
+  const maxRetries = options.maxRetries ?? 3;
+  let lastRes: Response | null = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const res = await fetch(url, init as any) as unknown as Response;
+    if (res.ok || !RETRYABLE_STATUSES.has(res.status) || attempt === maxRetries) {
+      return res;
+    }
+    lastRes = res;
+    const retryAfterMs = parseRetryAfterMs(res.headers.get("retry-after"));
+    const baseDelay = retryAfterMs ?? (1000 * Math.pow(2, attempt));
+    const delayMs = Math.min(baseDelay + Math.floor(Math.random() * 350), 9000);
+    if (res.status === 429 && options.onRateLimit) {
+      options.onRateLimit(delayMs);
+    }
+    await sleep(delayMs);
+  }
+
+  return lastRes as Response;
+}
+
 async function startServer() {
   const app = express();
   const PORT = 3000;
@@ -23,12 +103,63 @@ async function startServer() {
   // Middleware to parse JSON
   app.use(express.json());
 
+  // Helper to fetch ESV HTML text from Crossway API (cached & deduplicated)
+  async function fetchEsvTextCached(rawPassage: string): Promise<string> {
+    const cleanPassage = rawPassage.replace(/Psalms\b/gi, 'Psalm').trim();
+    const cacheKey = cleanPassage.toLowerCase().replace(/\s+/g, ' ');
+
+    const cached = esvTextCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < TEXT_CACHE_TTL_MS) {
+      setBoundedCache(esvTextCache, cacheKey, cached);
+      return cached.text;
+    }
+
+    const existing = inFlightEsvText.get(cacheKey);
+    if (existing) return existing;
+
+    const apiKey = process.env.ESV_API_KEY || "3f7fb8c898296bcae9d9988bf04855d467d844e9";
+    const esvUrl = `https://api.esv.org/v3/passage/html/?q=${encodeURIComponent(cleanPassage)}&include-headings=false&include-footnotes=false&include-short-copyright=false`;
+
+    const promise = (async () => {
+      const upstreamRes = await fetchWithRetry(
+        esvUrl,
+        { headers: { Authorization: `Token ${apiKey}` } },
+        { maxRetries: 2 }
+      );
+      if (!upstreamRes.ok) {
+        const err: any = new Error(`ESV API responded with ${upstreamRes.status}`);
+        err.status = upstreamRes.status;
+        throw err;
+      }
+      const data = await upstreamRes.json() as any;
+      if (data.passages && data.passages.length > 0) {
+        const text = data.passages.join("\n").trim();
+        setBoundedCache(esvTextCache, cacheKey, { text, ts: Date.now() });
+        return text;
+      }
+      const notFound: any = new Error("No passage text returned from ESV.");
+      notFound.status = 404;
+      throw notFound;
+    })().finally(() => {
+      inFlightEsvText.delete(cacheKey);
+    });
+
+    inFlightEsvText.set(cacheKey, promise);
+    return promise;
+  }
+
   // Helper to fetch a single query from bible-api.com
   async function fetchFromBibleApi(query: string, trans: string) {
-    const response = await fetch(`https://bible-api.com/${encodeURIComponent(query)}?translation=${trans}`);
+    const response = await fetchWithRetry(
+      `https://bible-api.com/${encodeURIComponent(query)}?translation=${trans}`,
+      undefined,
+      { maxRetries: 2 }
+    );
     if (!response.ok) {
       const err = await response.json().catch(() => ({})) as any;
-      throw new Error(err.error || `Bible API responded with ${response.status}`);
+      const error: any = new Error(err.error || `Bible API responded with ${response.status}`);
+      error.status = response.status;
+      throw error;
     }
     let data; try { data = await response.json() as any; } catch(e) { throw new Error("Invalid JSON from Bible API or Bolls API"); }
     if (data.verses) {
@@ -37,8 +168,60 @@ async function startServer() {
     return data.text.replace(/\n+/g, " ").trim();
   }
 
+  // Helper to fetch a chapter from bolls.life (cached, deduplicated, queued, retried)
+  async function fetchBollsChapterCached(transUpper: string, bookId: number, chapter: number): Promise<any[]> {
+    const cacheKey = `${transUpper}:${bookId}:${chapter}`;
+    const cached = bollsChapterCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < TEXT_CACHE_TTL_MS) {
+      setBoundedCache(bollsChapterCache, cacheKey, cached);
+      return cached.data;
+    }
+
+    const existing = inFlightBollsChapters.get(cacheKey);
+    if (existing) return existing;
+
+    const promise = scheduleBollsTask(async () => {
+      const res = await fetchWithRetry(
+        `https://bolls.life/get-text/${transUpper}/${bookId}/${chapter}/`,
+        undefined,
+        {
+          maxRetries: 3,
+          onRateLimit: (delayMs) => {
+            bollsNextAllowedAt = Math.max(bollsNextAllowedAt, Date.now() + delayMs);
+          }
+        }
+      );
+      if (!res.ok) {
+        const error: any = new Error(
+          res.status === 429
+            ? "Scripture service is temporarily rate-limited (429). Please wait a moment and try again."
+            : `Bolls API responded with ${res.status}`
+        );
+        error.status = res.status;
+        throw error;
+      }
+      let data: any;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error("Invalid JSON from Bolls API");
+      }
+      if (!Array.isArray(data)) {
+        throw new Error("Unexpected response from Bolls API");
+      }
+      setBoundedCache(bollsChapterCache, cacheKey, { data, ts: Date.now() });
+      return data;
+    }).finally(() => {
+      inFlightBollsChapters.delete(cacheKey);
+    });
+
+    inFlightBollsChapters.set(cacheKey, promise);
+    return promise;
+  }
+
   // Helper to fetch a single query from bolls.life
-    async function fetchFromBollsApi(query: string, trans: string) {
+  async function fetchFromBollsApi(query: string, trans: string) {
+    const transUpper = trans.toUpperCase();
     // Check chapter span: Book 1:20-2:4
     const spanMatch = query.match(/^(\d?\s*[a-zA-Z\s]+?)\s+(\d+):(\d+)-(\d+):(\d+)$/);
     if (spanMatch) {
@@ -51,19 +234,17 @@ async function startServer() {
       const endChap = parseInt(spanMatch[4]);
       const endVerse = parseInt(spanMatch[5]);
       
-      let allText = [];
+      const allText = [];
       for (let c = startChap; c <= endChap; c++) {
-          const res = await fetch(`https://bolls.life/get-text/${trans.toUpperCase()}/${bookId}/${c}/`);
-          if (!res.ok) throw new Error(`Bolls API responded with ${res.status}`);
-          let data; try { data = await res.json() as any; } catch(e) { throw new Error("Invalid JSON from Bolls API"); }
-          let filtered = data;
-          if (c === startChap) {
-              filtered = filtered.filter((v: any) => v.verse >= startVerse);
-          }
-          if (c === endChap) {
-              filtered = filtered.filter((v: any) => v.verse <= endVerse);
-          }
-          allText.push(filtered.map((v: any) => `<sup>${v.verse}</sup> ${v.text.replace(/<[^>]+>/g, '').trim()}`).join(" "));
+        const data = await fetchBollsChapterCached(transUpper, bookId, c);
+        let filtered = data;
+        if (c === startChap) {
+          filtered = filtered.filter((v: any) => v.verse >= startVerse);
+        }
+        if (c === endChap) {
+          filtered = filtered.filter((v: any) => v.verse <= endVerse);
+        }
+        allText.push(filtered.map((v: any) => `<sup>${v.verse}</sup> ${v.text.replace(/<[^>]+>/g, '').trim()}`).join(" "));
       }
       return allText.join(" ");
     }
@@ -80,9 +261,7 @@ async function startServer() {
     const startVerse = match[3] ? parseInt(match[3]) : null;
     const endVerse = match[4] ? parseInt(match[4]) : (startVerse !== null ? startVerse : null);
     
-    const response = await fetch(`https://bolls.life/get-text/${trans.toUpperCase()}/${bookId}/${chapter}/`);
-    if (!response.ok) throw new Error(`Bolls API responded with ${response.status}`);
-    let data; try { data = await response.json() as any; } catch(e) { throw new Error("Invalid JSON from Bible API or Bolls API"); }
+    const data = await fetchBollsChapterCached(transUpper, bookId, chapter);
     
     let filtered = data;
     if (startVerse !== null && endVerse !== null) {
@@ -205,31 +384,17 @@ async function startServer() {
   app.get("/api/esv-text", async (req, res) => {
     try {
       const { passage } = req.query;
-      if (!passage || typeof passage !== "string") {
-        return res.status(400).json({ error: "Missing passage query parameter." });
+      if (!passage || typeof passage !== "string" || passage.trim().length === 0 || passage.length > 200) {
+        return res.status(400).json({ error: "Invalid passage query parameter." });
       }
 
-      const apiKey = process.env.ESV_API_KEY || "3f7fb8c898296bcae9d9988bf04855d467d844e9";
-      const cleanPassage = passage.replace(/Psalms\b/gi, 'Psalm').trim();
-      const esvUrl = `https://api.esv.org/v3/passage/html/?q=${encodeURIComponent(cleanPassage)}&include-headings=false&include-footnotes=false&include-short-copyright=false`;
-
-      const upstreamRes = await fetch(esvUrl, {
-        headers: { Authorization: `Token ${apiKey}` }
-      });
-
-      if (!upstreamRes.ok) {
-        return res.status(upstreamRes.status).json({ error: `ESV API responded with ${upstreamRes.status}` });
-      }
-
-      const data = await upstreamRes.json() as any;
-      if (data.passages && data.passages.length > 0) {
-        return res.json({ reference: passage, text: data.passages.join("\n").trim() });
-      }
-
-      return res.status(404).json({ error: "No passage text returned from ESV." });
+      const text = await fetchEsvTextCached(passage);
+      res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
+      return res.json({ reference: passage, text });
     } catch (err: any) {
       console.error("ESV Text API error:", err);
-      return res.status(500).json({ error: err.message || "Failed to retrieve ESV text." });
+      const status = typeof err?.status === "number" ? err.status : 500;
+      return res.status(status).json({ error: err.message || "Failed to retrieve ESV text." });
     }
   });
 
@@ -238,67 +403,73 @@ async function startServer() {
     try {
       const { passage, translation = "ESV" } = req.query;
       
-      if (!passage || typeof passage !== "string") {
-        return res.status(400).json({ error: "Missing passage query parameter." });
+      if (!passage || typeof passage !== "string" || passage.trim().length === 0 || passage.length > 200) {
+        return res.status(400).json({ error: "Invalid passage query parameter." });
       }
 
       const trans = translation.toString().toLowerCase();
-
-      // Parse passage for multiple chapters (e.g., "Psalm 1-5")
-      // bible-api.com only allows fetching one whole chapter at a time.
+      if (!ALLOWED_TRANSLATIONS.has(trans)) {
+        return res.status(400).json({ error: "Unsupported translation." });
+      }
 
       // Process '&' split
       const subPassagesRaw = passage.split(/\s*&\s*/);
-      let subPassages: string[] = [];
+      const subPassages: string[] = [];
       let currentBook = "";
-      for (let sub of subPassagesRaw) {
-          const matchBook = sub.match(/^(\d?\s*[a-zA-Z\s]+?)\s+\d+/);
-          if (matchBook) {
-              currentBook = matchBook[1];
-              subPassages.push(sub);
-          } else {
-              // It's just a chapter number or chapter:verse, prepend book
-              subPassages.push(currentBook + " " + sub);
-          }
+      for (const sub of subPassagesRaw) {
+        const matchBook = sub.match(/^(\d?\s*[a-zA-Z\s]+?)\s+\d+/);
+        if (matchBook) {
+          currentBook = matchBook[1];
+          subPassages.push(sub);
+        } else {
+          // It's just a chapter number or chapter:verse, prepend book
+          subPassages.push(currentBook + " " + sub);
+        }
       }
 
       // Then for each subPassage, we can still have things like "Psalm 1-5" which need splitting
-      let finalSubPassages: string[] = [];
+      const finalSubPassages: string[] = [];
       for (const sub of subPassages) {
-          const match = sub.match(/^(.+?)\s+(\d+)-(\d+)$/);
-          if (match && !sub.includes(':')) {
-            const book = match[1];
-            const start = parseInt(match[2]);
-            const end = parseInt(match[3]);
-            if (end > start && end - start <= 150) {
-              for (let i = start; i <= end; i++) {
-                finalSubPassages.push(`${book} ${i}`);
-              }
-            } else {
-              finalSubPassages.push(sub);
+        const match = sub.match(/^(.+?)\s+(\d+)-(\d+)$/);
+        if (match && !sub.includes(':')) {
+          const book = match[1];
+          const start = parseInt(match[2]);
+          const end = parseInt(match[3]);
+          if (end > start && end - start <= 150) {
+            for (let i = start; i <= end; i++) {
+              finalSubPassages.push(`${book} ${i}`);
             }
           } else {
             finalSubPassages.push(sub);
           }
+        } else {
+          finalSubPassages.push(sub);
+        }
       }
 
-      // Fetch all sub-passages sequentially to avoid rate limiting
-      let passages: { reference: string, text: string }[] = [];
+      // Fetch all sub-passages sequentially (with cache, ESV-first for ESV, and rate-limited Bolls fallback)
+      const passages: { reference: string, text: string }[] = [];
       for (const sub of finalSubPassages) {
         let text = "";
         if (trans === 'esv') {
-          text = await fetchFromBollsApi(sub, trans);
+          try {
+            text = await fetchEsvTextCached(sub);
+          } catch {
+            text = await fetchFromBollsApi(sub, trans);
+          }
         } else {
           text = await fetchFromBibleApi(sub, trans);
         }
         passages.push({ reference: sub, text });
       }
 
+      res.setHeader("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
       return res.json({ passages });
 
     } catch (error: any) {
       console.error("Bible Fetch Error:", error);
-      return res.status(500).json({ error: error.message || "Failed to fetch passage." });
+      const status = typeof error?.status === "number" ? error.status : 500;
+      return res.status(status).json({ error: error.message || "Failed to fetch passage." });
     }
   });
 
